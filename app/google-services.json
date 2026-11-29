@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "814201073439",
+    "project_id": "restourantsapp-95547",
+    "storage_bucket": "restourantsapp-95547.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:814201073439:android:7f67afc6b10919e8be4a2a",
+        "android_client_info": {
+          "package_name": "com.example.restourants"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBslPVNo8QqX8ApqZSOc7uOSz8w_kbqIDg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
