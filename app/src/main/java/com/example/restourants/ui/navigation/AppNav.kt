@@ -24,7 +24,6 @@ fun AppNav(
             LoginScreen(
                 onGoRegister = { navController.navigate(Routes.REGISTER) },
                 onGoMap = {
-                    //Brise login iz back stack-a da korisnik ne moze da se vrati na njega dugmetom Nazad
                     navController.navigate(Routes.MAP) {
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }

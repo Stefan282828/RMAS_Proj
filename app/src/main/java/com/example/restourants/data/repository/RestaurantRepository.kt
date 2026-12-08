@@ -37,7 +37,6 @@ class RestaurantRepository(
         name: String,
         type: String,
         description: String,
-        priceRange: String,
         lat: Double,
         lng: Double,
         authorUid: String,
@@ -49,7 +48,6 @@ class RestaurantRepository(
             name = name,
             type = type,
             description = description,
-            priceRange = priceRange,
             lat = lat,
             lng = lng,
             authorUid = authorUid,
@@ -90,11 +88,6 @@ class RestaurantRepository(
         addPoints(uid, 2)
     }
 
-    suspend fun getMyRating(restaurantId: String, uid: String): Int? {
-        val doc = db.collection("restaurants").document(restaurantId).collection("ratings").document(uid).get().await()
-        return if (doc.exists()) doc.getLong("value")?.toInt() else null
-    }
-
     //Upisujemo ocenu i preracunava se prosek
     suspend fun rateRestaurant(restaurantId: String, uid: String, value: Int) {
         val restaurantRef = db.collection("restaurants").document(restaurantId)
@@ -130,6 +123,11 @@ class RestaurantRepository(
         //Poeni se daju samo prvi put, ne pri izmeni postojece ocene
         if (isNewRating) addPoints(uid, 3)
     }
+    suspend fun getMyRating(restaurantId: String, uid: String): Int? {
+        val doc = db.collection("restaurants").document(restaurantId).collection("ratings").document(uid).get().await()
+        return if (doc.exists()) doc.getLong("value")?.toInt() else null
+    }
+
     private suspend fun addPoints(uid: String, amount: Int) {
         usersRef.document(uid).update("points", FieldValue.increment(amount.toLong())).await()
     }

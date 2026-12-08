@@ -225,6 +225,7 @@ fun RegisterScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             TextButton(onClick = {
+                //Treba nam brisanje greske, jer kada se prebacimo na login, da nemamo ovo, neka greska bi i dalje stajala na LoginScreenu
                 viewModel.clearError()
                 onGoToLogin()
             }) {

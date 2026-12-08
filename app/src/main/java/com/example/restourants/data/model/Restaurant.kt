@@ -7,7 +7,6 @@ data class Restaurant(
     val name: String = "",
     val type: String = "",
     val description: String = "",
-    val priceRange: String = "",
     val lat: Double = 0.0,
     val lng: Double = 0.0,
     val authorUid: String = "",

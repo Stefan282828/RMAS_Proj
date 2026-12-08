@@ -31,6 +31,14 @@ class AuthViewModel(
     //StateFlow uzima vrednost od MutableStateFlow i View samo cita
     val uiState: StateFlow<AuthUiState> = state.asStateFlow()
 
+    //Kada se kreira nova instanca ove klase, npr kada iz LoginScrena predjemo na Mapu, MapScreen je u konstruktoru pravi
+    //ta nova instanca zna da smo ulogavni, ali nema podatke, zato imamo ovaj blok povlaci odmah AppUsera iz Firestorea
+    init {
+        if (authRepository.isLoggedIn()) {
+            loadProfile()
+        }
+    }
+
     fun register(
         context: Context,
         username: String,
