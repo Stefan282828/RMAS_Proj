@@ -7,11 +7,19 @@ import com.example.restourants.data.repository.RestaurantRepository
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 
+val DEFAULT_RESTAURANT_TYPES = listOf(
+    "Italian",
+    "Fast Food",
+    "BBQ",
+    "Traditional",
+)
+
 enum class DateRange(val label: String) {
     ALL("All"), TODAY("Today"), LAST_7_DAYS("Last 7 days"), LAST_30_DAYS("Last 30 days")
 }
 data class RestaurantFilters(
     val query: String = "",
+    val selectedTypes: Set<String> = emptySet(),
     val author: String? = null,
     val dateRange: DateRange = DateRange.ALL
 )
@@ -111,9 +119,10 @@ class MapViewModel(
         val now = System.currentTimeMillis()
 
         return state.restaurants.filter { r ->
-            val matchesQuery = q.isBlank() ||
-                    r.name.contains(q, true) ||
-                    r.type.contains(q, true)
+            val matchesQuery = q.isBlank() || r.name.contains(q, true)
+
+            // Ako nijedan tip nije izabran, prolaze svi
+            val matchesType = f.selectedTypes.isEmpty() || f.selectedTypes.any { it.equals(r.type, ignoreCase = true) }
 
             val matchesAuthor = f.author == null || r.authorUsername == f.author
 
@@ -127,7 +136,7 @@ class MapViewModel(
                 DateRange.LAST_30_DAYS -> now - createdInMilisec <= 30 * 24 * 60 * 60 * 1000L
             }
             //Logicko I koristimo, tako da moraju sva 3 uslova biti ispunjena, a ako neki nije popunjen, stavili smo da automatski vrati true
-            matchesQuery && matchesAuthor && matchesDate
+            matchesQuery && matchesType && matchesAuthor && matchesDate
         }
     }
 

@@ -12,10 +12,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.restourants.data.model.Restaurant
+import com.example.restourants.ui.map.viewmodel.DEFAULT_RESTAURANT_TYPES
 import com.example.restourants.ui.map.viewmodel.DateRange
 
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RestaurantFiltersDialog(
     restaurants: List<Restaurant>,
@@ -26,11 +27,18 @@ fun RestaurantFiltersDialog(
     onDismiss: () -> Unit
 ){
     var query by remember { mutableStateOf(currentFilters.query) }
+    var selectedTypes by remember { mutableStateOf(currentFilters.selectedTypes) }
     var author by remember { mutableStateOf(currentFilters.author) }
     var dateRange by remember { mutableStateOf(currentFilters.dateRange) }
     var authorMenuExpanded by remember { mutableStateOf(false) }
     var dateMenuExpanded by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    // Spajamo podrazumevane tipove i sve prilagodjene tipove iz baze bez duplikata
+    val allTypes = remember(restaurants) {
+        (DEFAULT_RESTAURANT_TYPES + restaurants.map { it.type.trim() }.filter { it.isNotBlank() })
+            .distinctBy { it.lowercase() }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -39,34 +47,90 @@ fun RestaurantFiltersDialog(
             //Dodat verticalScroll da tastatura ne sakrije poruku o gresci na dnu, kada filtriranje ne prodje
             Column (modifier = Modifier.verticalScroll(rememberScrollState())){
                 OutlinedTextField(
-                    value = query, onValueChange = { query = it },
+                    value = query,
+                    onValueChange = { query = it },
                     label = { Text("Search (name, type)") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(8.dp))
 
-                ExposedDropdownMenuBox(expanded = authorMenuExpanded, onExpandedChange = { authorMenuExpanded = it }) {
+                Text(
+                    text = "Restaurant type",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(6.dp))
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    allTypes.forEach { type ->
+                        val isSelected = selectedTypes.any { it.equals(type, ignoreCase = true) }
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = {
+                                selectedTypes = if (isSelected) {
+                                    selectedTypes.filterNot { it.equals(type, ignoreCase = true) }.toSet()
+                                } else {
+                                    selectedTypes + type
+                                }
+                            },
+                            label = { Text(type) }
+                        )
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+
+                ExposedDropdownMenuBox(
+                    expanded = authorMenuExpanded,
+                    onExpandedChange = { authorMenuExpanded = it }
+                ) {
                     OutlinedTextField(
-                        value = author ?: "All authors", onValueChange = {}, readOnly = true,
-                        label = { Text("Author") }, modifier = Modifier.menuAnchor().fillMaxWidth()
+                        value = author ?: "All authors",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Author") },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
                     )
-                    ExposedDropdownMenu(expanded = authorMenuExpanded, onDismissRequest = { authorMenuExpanded = false }) {
-                        DropdownMenuItem(text = { Text("All authors") }, onClick = { author = null; authorMenuExpanded = false })
+                    ExposedDropdownMenu(
+                        expanded = authorMenuExpanded,
+                        onDismissRequest = { authorMenuExpanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("All authors") },
+                            onClick = { author = null; authorMenuExpanded = false }
+                        )
                         authors.forEach { a ->
-                            DropdownMenuItem(text = { Text(a) }, onClick = { author = a; authorMenuExpanded = false })
+                            DropdownMenuItem(
+                                text = { Text(a) },
+                                onClick = { author = a; authorMenuExpanded = false }
+                            )
                         }
                     }
                 }
                 Spacer(Modifier.height(8.dp))
 
-                ExposedDropdownMenuBox(expanded = dateMenuExpanded, onExpandedChange = { dateMenuExpanded = it }) {
+                ExposedDropdownMenuBox(
+                    expanded = dateMenuExpanded,
+                    onExpandedChange = { dateMenuExpanded = it }
+                ) {
                     OutlinedTextField(
-                        value = dateRange.label, onValueChange = {}, readOnly = true,
-                        label = { Text("Time of creation") }, modifier = Modifier.menuAnchor().fillMaxWidth()
+                        value = dateRange.label,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Time of creation") },
+                        modifier = Modifier.menuAnchor().fillMaxWidth()
                     )
-                    ExposedDropdownMenu(expanded = dateMenuExpanded, onDismissRequest = { dateMenuExpanded = false }) {
+                    ExposedDropdownMenu(
+                        expanded = dateMenuExpanded,
+                        onDismissRequest = { dateMenuExpanded = false }
+                    ) {
                         DateRange.entries.forEach { option ->
-                            DropdownMenuItem(text = { Text(option.label) }, onClick = { dateRange = option; dateMenuExpanded = false })
+                            DropdownMenuItem(
+                                text = { Text(option.label) },
+                                onClick = { dateRange = option; dateMenuExpanded = false }
+                            )
                         }
                     }
                 }
@@ -84,22 +148,26 @@ fun RestaurantFiltersDialog(
             TextButton(onClick = {
                 val trimmedQuery = query.trim()
                 val now = System.currentTimeMillis()
-                val hasMatch = restaurants.any { r ->
+                val dayInMillis = 24 * 60 * 60 * 1000L
+                val hasMatchingRestaurant = restaurants.any { restaurant ->
                     //Vraca true ako je polje za pretragu prazno, ili ako nalazi ime restorana, a moze i samo deo imena, jer koristimo contains
-                    val matchesSearchQuery = trimmedQuery.isBlank() || r.name.contains(trimmedQuery, true)
+                    val matchesSearchQuery = trimmedQuery.isBlank() || restaurant.name.contains(trimmedQuery, true)
+                    val matchesType = selectedTypes.isEmpty() || selectedTypes.any { it.equals(restaurant.type, ignoreCase = true) }
                     //Vraca true ako nije izabran user koji dodaje restoran, ili ako je pronadjen
-                    val matchesAuthor = author == null || r.authorUsername == author
-                    val created = r.createdAt?.toDate()?.time ?: 0L
-                    val elapsedMillis = when (dateRange) {
+                    val matchesAuthor = author == null || restaurant.authorUsername == author
+
+                    val createdAtMillis = restaurant.createdAt?.toDate()?.time ?: 0L
+                    val elapsedMillis = now - createdAtMillis
+                    val matchesDateRange = when (dateRange) {
                         DateRange.ALL -> true
-                        DateRange.TODAY -> now - created <= 24 * 60 * 60 * 1000L
-                        DateRange.LAST_7_DAYS -> now - created <= 7 * 24 * 60 * 60 * 1000L
-                        DateRange.LAST_30_DAYS -> now - created <= 30 * 24 * 60 * 60 * 1000L
+                        DateRange.TODAY -> elapsedMillis <= dayInMillis
+                        DateRange.LAST_7_DAYS -> elapsedMillis <= 7 * dayInMillis
+                        DateRange.LAST_30_DAYS -> elapsedMillis <= 30 * dayInMillis
                     }
-                    matchesSearchQuery && matchesAuthor && elapsedMillis
+                    matchesSearchQuery && matchesType && matchesAuthor && matchesDateRange
                 }
 
-                if (!hasMatch) {
+                if (!hasMatchingRestaurant) {
                     errorMessage = when {
                         trimmedQuery.isNotBlank() -> "No restaurant with that name"
                         author != null -> "No restaurant added by that user"
@@ -107,7 +175,7 @@ fun RestaurantFiltersDialog(
                     }
                 } else {
                     errorMessage = null
-                    onApply(RestaurantFilters(trimmedQuery, author, dateRange))
+                    onApply(RestaurantFilters(trimmedQuery, selectedTypes, author, dateRange))
                 }
             }) { Text("Search") }
         },
