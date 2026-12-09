@@ -1,5 +1,6 @@
 package com.example.restourants.ui.map.restaurantDialogs
 
+import android.location.Location
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,12 +23,15 @@ fun RestaurantFiltersDialog(
     restaurants: List<Restaurant>,
     currentFilters: RestaurantFilters,
     authors: List<String>,
+    userLat: Double?,
+    userLng: Double?,
     onApply: (RestaurantFilters) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit
 ){
     var query by remember { mutableStateOf(currentFilters.query) }
     var selectedTypes by remember { mutableStateOf(currentFilters.selectedTypes) }
+    var radiusKm by remember { mutableStateOf(currentFilters.radiusKm) }
     var author by remember { mutableStateOf(currentFilters.author) }
     var dateRange by remember { mutableStateOf(currentFilters.dateRange) }
     var authorMenuExpanded by remember { mutableStateOf(false) }
@@ -134,6 +138,23 @@ fun RestaurantFiltersDialog(
                         }
                     }
                 }
+
+                Spacer(Modifier.height(8.dp))
+
+                //Radijus se moze birati samo ako znamo trenutnu lokaciju korisnika
+                RadiusDropdown(
+                    selectedRadiusKm = radiusKm,
+                    onRadiusSelected = { radiusKm = it }
+                )
+                if (userLat == null || userLng == null) {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        "Location not available",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+
                 errorMessage?.let { msg ->
                     Spacer(Modifier.height(10.dp))
                     Text(
@@ -147,6 +168,8 @@ fun RestaurantFiltersDialog(
         confirmButton = {
             TextButton(onClick = {
                 val trimmedQuery = query.trim()
+                val selectedRadius = radiusKm
+                val distanceResults = FloatArray(1)
                 val now = System.currentTimeMillis()
                 val dayInMillis = 24 * 60 * 60 * 1000L
                 val hasMatchingRestaurant = restaurants.any { restaurant ->
@@ -164,18 +187,25 @@ fun RestaurantFiltersDialog(
                         DateRange.LAST_7_DAYS -> elapsedMillis <= 7 * dayInMillis
                         DateRange.LAST_30_DAYS -> elapsedMillis <= 30 * dayInMillis
                     }
-                    matchesSearchQuery && matchesType && matchesAuthor && matchesDateRange
+
+                    val matchesRadius = selectedRadius == null || userLat == null || userLng == null || run {
+                        Location.distanceBetween(userLat, userLng, restaurant.lat, restaurant.lng, distanceResults)
+                        (distanceResults[0] / 1000f) <= selectedRadius
+                    }
+
+                    matchesSearchQuery && matchesType && matchesAuthor && matchesDateRange && matchesRadius
                 }
 
                 if (!hasMatchingRestaurant) {
                     errorMessage = when {
                         trimmedQuery.isNotBlank() -> "No restaurant with that name"
                         author != null -> "No restaurant added by that user"
+                        selectedRadius != null -> "No restaurants within $selectedRadius km"
                         else -> "No restaurants found for selected period"
                     }
                 } else {
                     errorMessage = null
-                    onApply(RestaurantFilters(trimmedQuery, selectedTypes, author, dateRange))
+                    onApply(RestaurantFilters(trimmedQuery, selectedTypes, author, dateRange, selectedRadius))
                 }
             }) { Text("Search") }
         },

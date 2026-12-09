@@ -25,12 +25,14 @@ fun LoginScreen(
     onGoRegister: () -> Unit,
     onGoMap: () -> Unit
 ) {
-    //StateFlow iz AuthViewModel, ekran samo cita stanje
+    //StateFlow definisan u AuthViewModel,
+    //preuzima vrednost od mutableStateOf iz AuthViewModel i otkriva je spoljasnosti
     val state by viewModel.uiState.collectAsState()
     //Prati koje polje na ekranu ima fokus (kao kursor gde se nalazi)
     val focusManager = LocalFocusManager.current
 
-    //Sa remember pravimo promenljivu prvi put kada se ekran otvori, a na svako osvezenje se pamti ono sto je upisano
+    //Sa remember pravimo promenljivu prvi put kada se ekran otvori,
+    // a na svaki refresh se pamti ono sto je upisano
     var email by remember { mutableStateOf("") }
     var username by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
@@ -44,7 +46,8 @@ fun LoginScreen(
     Surface(
         modifier = Modifier
             .fillMaxSize()
-            //Klik van polja skida fokus i zatvara tastaturu
+            //Ovo je modifier koji dogadjaje dodirom na ekranu
+            //Klik van polja skida fokus
             .pointerInput(Unit) {
                 detectTapGestures(onTap = { focusManager.clearFocus() })
             },

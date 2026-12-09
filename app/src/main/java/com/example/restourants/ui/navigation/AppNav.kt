@@ -25,6 +25,9 @@ fun AppNav(
                 onGoRegister = { navController.navigate(Routes.REGISTER) },
                 onGoMap = {
                     navController.navigate(Routes.MAP) {
+                        //Izbacuju se svi prethodni ekrani dok se ne dodje do LoginScreena, a
+                        //inclusive kaze da se tu racuna i LginScreen, jer kada se ulogujemo
+                        //necemo se vracati na formu za login, pa kada uradimo back gasi se app
                         popUpTo(Routes.LOGIN) { inclusive = true }
                     }
                 }
@@ -33,6 +36,8 @@ fun AppNav(
 
         composable(Routes.REGISTER) {
             RegisterScreen(
+                //Posto smo u register usli iz logina, kada uradimo popBackStack izbacuje se
+                //register ekran i odmah ispod je login, tako da nas vraca tamo gde treba
                 onGoToLogin = { navController.popBackStack() },
                 onRegisterSuccess = {
                     navController.navigate(Routes.MAP) {

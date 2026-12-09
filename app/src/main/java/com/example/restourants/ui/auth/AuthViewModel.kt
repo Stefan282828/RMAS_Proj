@@ -49,7 +49,7 @@ class AuthViewModel(
         phone: String,
         imageUri: Uri
     ) {
-        //korutina koja je vezana za zivotni vek ViewModela
+        //korutina koja je vezana za zivotni vek ViewModela, launch pokrece asinhroni blok
         viewModelScope.launch {
             state.update { it.copy(isLoading = true, error = null) }
             try{

@@ -22,6 +22,8 @@ class RestaurantRepository(
     fun observeRestaurants(): Flow<List<Restaurant>> = callbackFlow {
         val listener = db.collection("restaurants")
             .orderBy("createdAt", Query.Direction.DESCENDING)
+            //Real time listener Firestora, pozove se svaki put kada se nesto promeni u
+            //kolekciji restaurants
             .addSnapshotListener { snapshot, error ->
                 if (error != null) { close(error); return@addSnapshotListener }
                 val list = snapshot?.documents?.mapNotNull { doc ->

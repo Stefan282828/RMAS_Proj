@@ -10,6 +10,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.*
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -41,10 +42,14 @@ fun MapScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var showListDialog by remember { mutableStateOf(false) }
     var showFiltersDialog by remember { mutableStateOf(false) }
+    var userLocation by remember { mutableStateOf<LatLng?>(null) }
 
     //Nakon sto unesemo filtere, u viewmodel se menja stanje zbog onApply u showFilterDialogu
     //Zatim se vrsi rekompozicija i onda poziva izvrsava ovo, stavljamo ga pre mape da bi imali filtrirane restorane
-    val filteredRestaurants = mapViewModel.filteredRestaurants()
+    val filteredRestaurants = mapViewModel.filteredRestaurants(
+        userLat = userLocation?.latitude,
+        userLng = userLocation?.longitude
+    )
 
     LaunchedEffect(authState.isLoggedIn) {
         if (!authState.isLoggedIn) {
@@ -85,7 +90,6 @@ fun MapScreen(
     val authRepo = remember { AuthRepository() }
 
     //Trenutna lokacija korisnika
-    var userLocation by remember { mutableStateOf<LatLng?>(null) }
     val locationTracker = remember { LocationTracker(context) }
     //Pamtimo da li smo vec jednom centrirali kameru na korisnika
     var hasCenteredOnUser by remember { mutableStateOf(false) }
@@ -138,8 +142,12 @@ fun MapScreen(
             modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            OutlinedButton(onClick = { showFiltersDialog = true }) { Text("Filters") }
-            OutlinedButton(onClick = { showListDialog = true }) { Text("List") }
+            OutlinedButton(onClick = { showFiltersDialog = true }) {
+                Text("Filters", color = Color.Black)
+            }
+            OutlinedButton(onClick = { showListDialog = true }) {
+                Text("List", color = Color.Black)
+            }
             Button(onClick = {
                 authViewModel.logout()
             }) { Text("Logout") }
@@ -195,6 +203,8 @@ fun MapScreen(
             restaurants = restaurantState.restaurants,
             currentFilters = restaurantState.filters,
             authors = restaurantState.restaurants.map { it.authorUsername }.distinct(),
+            userLat = userLocation?.latitude,
+            userLng = userLocation?.longitude,
             onApply = {
                 mapViewModel.setFilters(it)
                 showFiltersDialog = false
@@ -205,7 +215,8 @@ fun MapScreen(
         )
     }
 
-    //Kada kliknemo na restoran, automatski dobijamo njegov id ovde, a onda linija ispod, uz taj id pronalazimo ceo objekat restoran koji je kliknut
+    //Kada kliknemo na restoran, automatski dobijamo njegov id ovde,
+    //a onda linija ispod, uz taj id pronalazimo ceo objekat restoran koji je kliknut
     restaurantState.selectedRestaurantId?.let { id ->
         restaurantState.restaurants.find { it.id == id }?.let { restaurant ->
             RestaurantDetailsDialog(

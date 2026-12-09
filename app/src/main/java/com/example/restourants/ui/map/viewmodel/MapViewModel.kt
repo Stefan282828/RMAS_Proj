@@ -1,5 +1,6 @@
 package com.example.restourants.ui.map.viewmodel
 
+import android.location.Location
 import androidx.lifecycle.*
 import com.example.restourants.data.model.Restaurant
 import com.example.restourants.data.model.RestaurantComment
@@ -21,7 +22,8 @@ data class RestaurantFilters(
     val query: String = "",
     val selectedTypes: Set<String> = emptySet(),
     val author: String? = null,
-    val dateRange: DateRange = DateRange.ALL
+    val dateRange: DateRange = DateRange.ALL,
+    val radiusKm: Int? = null
 )
 
 data class RestaurantsUiState(
@@ -47,7 +49,7 @@ class MapViewModel(
                 //Prati promene restorana u realnom vremenu
                 repo.observeRestaurants()
                     .catch { e ->
-                        android.util.Log.e("MapViewModel", "Osluskivanje prekinuto: ${e.message}")
+                        android.util.Log.e("MapViewModel", "Error: ${e.message}")
                     }
                     .collectLatest { list -> _uiState.update { it.copy(restaurants = list) } }
         }
@@ -111,32 +113,45 @@ class MapViewModel(
         _uiState.update { it.copy(error = null) }
     }
 
+    //prima koor dve tacke (sirinu i duzinu korisnika i restorana) kao double brojeve,
+    //a vraca izracunatu udaljenost u kilometrima
+    fun distanceKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Float {
+        //distanceBetween zahteva da joj prosledimo prazan niz u koji ce ona upisati rezulta
+        val results = FloatArray(1)
+        Location.distanceBetween(lat1, lon1, lat2, lon2, results)
+        return results[0] / 1000f // Android vraca metre, pa delimo sa 1000 za kilometre
+    }
+
     //Primenjujemo filtere nad listom restorana (tekst, autor, opseg datuma kreiranja)
-    fun filteredRestaurants(): List<Restaurant> {
+    fun filteredRestaurants(userLat: Double? = null, userLng: Double? = null): List<Restaurant> {
         val state = _uiState.value
-        val f = state.filters
-        val q = f.query.trim()
+        val filters = state.filters
+        val q = filters.query.trim()
         val now = System.currentTimeMillis()
 
-        return state.restaurants.filter { r ->
-            val matchesQuery = q.isBlank() || r.name.contains(q, true)
+        return state.restaurants.filter { restaurant ->
+            val matchesQuery = q.isBlank() || restaurant.name.contains(q, true)
 
             // Ako nijedan tip nije izabran, prolaze svi
-            val matchesType = f.selectedTypes.isEmpty() || f.selectedTypes.any { it.equals(r.type, ignoreCase = true) }
+            val matchesType = filters.selectedTypes.isEmpty() || filters.selectedTypes.any { it.equals(restaurant.type, ignoreCase = true) }
 
-            val matchesAuthor = f.author == null || r.authorUsername == f.author
+            val matchesAuthor = filters.author == null || restaurant.authorUsername == filters.author
 
             //Pretvaramo u milisekunde, da bi mogli da izracunamo filtriranje na osnovu datuma, ovako ne mozemo tekst da oduzimamo npr 1. decembar 2026.
-            val createdInMilisec = r.createdAt?.toDate()?.time ?: 0L
-            val matchesDate = when (f.dateRange) {
+            val createdInMilisec = restaurant.createdAt?.toDate()?.time ?: 0L
+            val matchesDate = when (filters.dateRange) {
                 //Zelimo sve restorane
                 DateRange.ALL -> true
                 DateRange.TODAY -> now - createdInMilisec <= 24 * 60 * 60 * 1000L
                 DateRange.LAST_7_DAYS -> now - createdInMilisec <= 7 * 24 * 60 * 60 * 1000L
                 DateRange.LAST_30_DAYS -> now - createdInMilisec <= 30 * 24 * 60 * 60 * 1000L
             }
+
+            val matchesRadius = filters.radiusKm == null || userLat == null || userLng == null ||
+                    distanceKm(userLat, userLng, restaurant.lat, restaurant.lng) <= filters.radiusKm
+
             //Logicko I koristimo, tako da moraju sva 3 uslova biti ispunjena, a ako neki nije popunjen, stavili smo da automatski vrati true
-            matchesQuery && matchesType && matchesAuthor && matchesDate
+            matchesQuery && matchesType && matchesAuthor && matchesDate && matchesRadius
         }
     }
 
